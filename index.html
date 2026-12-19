@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sağlık Eczanesi</title>
+  <!-- Telefona uygulama gibi kurulabilmesi için -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="ikon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sağlık Eczanesi">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f6f5f2">
+
+  <meta name="claude:search" content="Eczaneler için basit bir veresiye, depo borcu, POS gün sonu ve vergi takip defteri. Soldan açılan menü ve karşılama yazılı ana sayfa var; bölümler Alacaklar, Borçlar ve Gelirler olarak gruplanmış; müşteri ya da depo eklenir, isim veya telefonla aranır, borç ya da alım yazılır, ödeme düşülür; her akşam POS gün sonu toplamı girilir, vergi ve diğer ödemelerin son günleri takip edilir; bütün bilgiler kopyalanıp yedeklenebilir. Kırık beyaz zemin ve koyu gri yazı, telefon karanlık moddaysa koyu gri tema; büyük yazılar ve düğmeler.">
+  <style>
+/* Renkleri bir kere burada tanımlıyoruz, aşağıda adlarıyla kullanıyoruz.
+   Temel: beyaz-siyah, ama göz yormasın diye tam beyaz ve tam siyah yok.
+   Tam beyaz (#ffffff) ekranda parlar, tam siyah yazıyla birlikte göz yorar.
+   Bunun yerine kırık beyaz zemin ve koyu gri yazı kullanıyoruz. */
+:root {
+  --arka: #f6f5f2;         /* sayfa arka planı: kırık beyaz */
+  --kart: #ffffff;         /* liste satırları ve formlar: beyaz kart */
+  --cizgi: #dddbd6;        /* kartların ince çerçevesi */
+  --yazi: #262626;         /* normal yazı: koyu gri */
+  --vurgu: #2e2e2e;        /* başlıklar, çerçeveler ve ana düğmeler */
+  --vurgu-yazi: #f6f5f2;   /* koyu düğmelerin üstündeki yazı */
+  --borc: #b3261e;         /* borç tutarı: koyu kırmızı */
+  --sifir: #1f7a3a;        /* borcu olmayan ve gelen para: koyu yeşil */
+  --borc-acik: #f6d4d1;    /* "Borç yaz" düğmesi: yumuşak kırmızı */
+  --sifir-acik: #d3ecd9;   /* "Ödeme al" düğmesi: yumuşak yeşil */
+}
+
+/* Akşam: telefon karanlık moddaysa renkler kendiliğinden koyulaşır.
+   Gün sonunu akşam yazan babanın gözünü parlak ekran yormasın.
+   Burada da tam siyah yok, koyu gri zemin ve açık gri yazı var. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --arka: #1c1c1e;
+    --kart: #2a2a2d;
+    --cizgi: #3a3a3e;
+    --yazi: #e4e4e2;
+    --vurgu: #e4e4e2;
+    --vurgu-yazi: #1c1c1e;
+    --borc: #f08a80;
+    --sifir: #7fd39a;
+    --borc-acik: #5a2a27;
+    --sifir-acik: #24472f;
+  }
+}
+
+:root[data-theme="dark"] {
+  --arka: #1c1c1e;
+  --kart: #2a2a2d;
+  --cizgi: #3a3a3e;
+  --yazi: #e4e4e2;
+  --vurgu: #e4e4e2;
+  --vurgu-yazi: #1c1c1e;
+  --borc: #f08a80;
+  --sifir: #7fd39a;
+  --borc-acik: #5a2a27;
+  --sifir-acik: #24472f;
+}
+
+body {
+  background-color: var(--arka);
+  color: var(--yazi);
+  font-family: Arial, sans-serif;
+  font-size: 20px;
+  line-height: 1.4;
+  margin: 0;
+  padding: 20px;
+}
+
+h1 {
+  color: var(--vurgu);
+  text-align: center;
+  font-size: 32px;
+}
+
+input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 20px;
+  padding: 14px;
+  border: 2px solid var(--vurgu);
+  border-radius: 12px;
+  background-color: var(--kart);
+  color: var(--yazi);
+}
+
+button {
+  width: 100%;
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: bold;
+  padding: 16px;
+  border: 2px solid var(--vurgu);
+  border-radius: 12px;
+  background-color: var(--vurgu);
+  color: var(--vurgu-yazi);
+  cursor: pointer;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 20px;
+}
+
+li {
+  display: flex;
+  justify-content: space-between;
+  background-color: var(--kart);
+  border: 1px solid var(--cizgi);
+  padding: 18px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.form {
+  background-color: var(--kart);
+  border: 1px solid var(--cizgi);
+  padding: 18px;
+  border-radius: 12px;
+  margin-top: 12px;
+}
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+}
+
+button.ikincil {
+  background-color: transparent;
+  color: var(--vurgu);
+  border: 2px solid var(--vurgu);
+}
+
+h2 {
+  color: var(--vurgu);
+  text-align: center;
+  font-size: 28px;
+  margin-bottom: 0;
+}
+
+h3 {
+  color: var(--vurgu);
+  margin-top: 28px;
+}
+
+.aciklama {
+  text-align: center;
+  margin: 8px 0 0;
+  opacity: 0.75;
+}
+
+.buyuk-tutar {
+  text-align: center;
+  font-size: 46px;
+  font-weight: bold;
+  margin: 4px 0 16px;
+  color: var(--borc);
+}
+
+.buyuk-tutar.sifir {
+  color: var(--sifir);
+}
+
+button.borc-dugme {
+  background-color: var(--borc-acik);
+  border-color: var(--borc-acik);
+  color: var(--yazi);
+}
+
+button.odeme-dugme {
+  background-color: var(--sifir-acik);
+  border-color: var(--sifir-acik);
+  color: var(--yazi);
+}
+
+li.tiklanir {
+  cursor: pointer;
+}
+
+.sol {
+  display: flex;
+  flex-direction: column;
+}
+
+.kucuk {
+  font-size: 15px;
+  opacity: 0.7;
+  margin-top: 4px;
+}
+
+.tutar {
+  font-weight: bold;
+  color: var(--borc);
+  white-space: nowrap; /* "9.200,40 TL" iki satıra bölünmesin */
+  margin-left: 12px;
+}
+
+.tutar.sifir {
+  color: var(--sifir);
+}
+
+.hata {
+  color: var(--borc);
+  font-weight: bold;
+  min-height: 1em;
+  margin: 10px 0 0;
+}
+
+.hata-kutu {
+  background-color: var(--borc-acik);
+  color: var(--yazi);
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: bold;
+}
+
+.alt-bilgi {
+  margin: -10px 0 20px;
+  font-size: 16px;
+}
+
+.sekmeler {
+  display: flex;
+  gap: 8px;
+}
+
+.sekmeler button.sekme {
+  margin-top: 0;
+  padding: 12px 2px;
+  font-size: 17px;
+  background-color: transparent;
+  color: var(--yazi);
+  border: 2px solid var(--vurgu);
+}
+
+.sekmeler button.sekme.secili {
+  background-color: var(--vurgu);
+  color: var(--vurgu-yazi);
+}
+
+.aylik {
+  text-align: center;
+  background-color: var(--kart);
+  border: 1px solid var(--cizgi);
+  padding: 12px;
+  border-radius: 12px;
+  margin: 0 0 16px;
+}
+
+.not-dugmeleri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+button.not-dugme {
+  width: auto;
+  margin-top: 0;
+  font-size: 17px;
+  font-weight: normal;
+  padding: 10px 16px;
+  background-color: var(--arka);
+  color: var(--yazi);
+  border: 2px solid var(--vurgu);
+  border-radius: 999px;
+}
+
+button.not-dugme.secili {
+  background-color: var(--vurgu);
+  color: var(--vurgu-yazi);
+}
+
+/* Takvim ve kaydırma çubukları sayfanın temasına uysun */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Vergi listesinde sağ taraf: tutar ve altında "Ödendi" düğmesi */
+.sag {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0; /* sağ taraf sıkışmasın, sol taraf yazıyı alt satıra geçirsin */
+}
+
+button.kucuk-dugme {
+  width: auto;
+  margin-top: 10px;
+  font-size: 16px;
+  padding: 8px 14px;
+}
+
+button.kucuk-dugme.emin-misin {
+  background-color: var(--sifir-acik);
+  border-color: var(--sifir-acik);
+  color: var(--yazi);
+}
+
+.gecti {
+  color: var(--borc);
+  opacity: 1;
+  font-weight: bold;
+}
+
+/* ---------- Ana menü ---------- */
+.grup-baslik {
+  margin: 28px 0 0;
+  font-size: 24px;
+}
+
+.grup-aciklama {
+  margin: 2px 0 10px;
+  font-size: 16px;
+  opacity: 0.7;
+}
+
+button.menu-kart {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  margin-top: 0;
+  margin-bottom: 10px;
+  padding: 20px 18px;
+  background-color: var(--kart);
+  color: var(--yazi);
+  border: 1px solid var(--cizgi);
+  font-weight: normal;
+  font-size: 20px;
+}
+
+.kart-baslik {
+  font-weight: bold;
+  font-size: 22px;
+}
+
+/* ---------- Üst çubuk ---------- */
+.ust-cubuk {
+  position: sticky; /* sayfa kayarken üstte kalır */
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: -20px -20px 12px;
+  padding: 12px 20px;
+  background-color: var(--arka);
+  border-bottom: 1px solid var(--cizgi);
+}
+
+button.menu-ac {
+  width: auto;
+  margin: 0;
+  font-size: 18px;
+  padding: 10px 16px;
+}
+
+.ust-baslik {
+  font-weight: bold;
+  font-size: 20px;
+}
+
+/* ---------- Yan menü ---------- */
+.perde {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background-color: rgba(0, 0, 0, 0.35); /* arkadaki sayfayı karartır */
+}
+
+.yan-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(82vw, 320px);
+  box-sizing: border-box;
+  padding: 16px;
+  overflow-y: auto;
+  background-color: var(--kart);
+  border-right: 1px solid var(--cizgi);
+  transform: translateX(-100%); /* kapalıyken ekranın solunda, görünmüyor */
+  visibility: hidden;
+  transition: transform 0.25s, visibility 0.25s;
+}
+
+.yan-menu.acik {
+  transform: none; /* açılınca yerine kayar */
+  visibility: visible;
+}
+
+.yan-menu-ust {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+button.menu-kapat {
+  width: auto;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: 24px;
+  background-color: transparent;
+  color: var(--yazi);
+  border: none;
+}
+
+.yan-grup {
+  margin: 20px 0 0;
+  font-size: 15px;
+  opacity: 0.7;
+}
+
+button.yan-oge {
+  text-align: left;
+  margin-top: 6px;
+  padding: 14px;
+  font-size: 20px;
+  background-color: transparent;
+  color: var(--yazi);
+  border: 1px solid transparent;
+}
+
+button.yan-oge.secili {
+  background-color: var(--vurgu);
+  color: var(--vurgu-yazi);
+}
+
+/* ---------- Ana sayfa karşılama ---------- */
+h1.karsilama {
+  margin: 20px 0 0;
+  line-height: 1.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yan-menu {
+    transition: none;
+  }
+}
+
+/* ---------- Yedek ---------- */
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 140px;
+  padding: 12px;
+  font-size: 15px;
+  font-family: monospace;
+  border: 2px solid var(--vurgu);
+  border-radius: 12px;
+  background-color: var(--arka);
+  color: var(--yazi);
+}
+
+.bilgi {
+  color: var(--sifir);
+  font-weight: bold;
+  min-height: 1em;
+  margin: 10px 0 0;
+}
+
+</style>
+</head>
+<body>
+
+  <!-- ===== ÜST ÇUBUK: her ekranda görünür ===== -->
+  <header class="ust-cubuk">
+    <button id="menuAcDugme" class="menu-ac" aria-label="Menüyü aç" aria-expanded="false" aria-controls="yanMenu">☰ Menü</button>
+    <span class="ust-baslik">Sağlık Eczanesi</span>
+  </header>
+
+  <!-- ===== YAN MENÜ: soldan açılır ===== -->
+  <div id="perde" class="perde" hidden></div>
+  <nav id="yanMenu" class="yan-menu" aria-hidden="true">
+    <div class="yan-menu-ust">
+      <div class="sol">
+        <strong>Sağlık Eczanesi</strong>
+        <span class="kucuk">Üstün Kemal Yalçın</span>
+      </div>
+      <button id="menuKapatDugme" class="menu-kapat" aria-label="Menüyü kapat">✕</button>
+    </div>
+
+    <button class="yan-oge" data-git="anasayfa">Ana Sayfa</button>
+
+    <p class="yan-grup">Alacaklar</p>
+    <button class="yan-oge" data-git="veresiye">Veresiye</button>
+
+    <p class="yan-grup">Borçlar</p>
+    <button class="yan-oge" data-git="depo">Depolar</button>
+    <button class="yan-oge" data-git="vergi">Vergi ve Ödemeler</button>
+
+    <p class="yan-grup">Gelirler</p>
+    <button class="yan-oge" data-git="pos">POS Gün Sonu</button>
+  </nav>
+
+  <p id="hafizaUyarisi" class="hata-kutu" hidden>Dikkat: bu pencerede kayıt yapılamıyor, sayfa kapanınca bilgiler silinir.</p>
+
+  <!-- ===== ANA SAYFA: karşılama ve kategorilere ayrılmış özet ===== -->
+  <div id="menuEkrani">
+    <h1 class="karsilama">Hoş geldiniz,<br>Üstün Kemal Yalçın</h1>
+    <p id="bugunYazisi" class="aciklama"></p>
+
+    <h3 class="grup-baslik">Alacaklar</h3>
+    <p class="grup-aciklama">Size ödenecek paralar</p>
+    <button class="menu-kart" data-bolum="veresiye">
+      <span class="sol">
+        <span class="kart-baslik">Veresiye</span>
+        <span class="kucuk" id="menuVeresiyeAlt"></span>
+      </span>
+      <span class="tutar" id="menuVeresiye"></span>
+    </button>
+
+    <h3 class="grup-baslik">Borçlar</h3>
+    <p class="grup-aciklama">Sizin ödeyeceğiniz paralar</p>
+    <button class="menu-kart" data-bolum="depo">
+      <span class="sol">
+        <span class="kart-baslik">Depolar</span>
+        <span class="kucuk" id="menuDepoAlt"></span>
+      </span>
+      <span class="tutar" id="menuDepo"></span>
+    </button>
+    <button class="menu-kart" data-bolum="vergi">
+      <span class="sol">
+        <span class="kart-baslik">Vergi ve Ödemeler</span>
+        <span class="kucuk" id="menuVergiAlt"></span>
+      </span>
+      <span class="tutar" id="menuVergi"></span>
+    </button>
+
+    <h3 class="grup-baslik">Gelirler</h3>
+    <p class="grup-aciklama">Eczaneye gelen paralar</p>
+    <button class="menu-kart" data-bolum="pos">
+      <span class="sol">
+        <span class="kart-baslik">POS Gün Sonu</span>
+        <span class="kucuk" id="menuPosAlt"></span>
+      </span>
+      <span class="tutar sifir" id="menuPos"></span>
+    </button>
+
+    <!-- Yedek: bütün bilgileri kopyalayıp güvenli bir yere göndermek için -->
+    <h3 class="grup-baslik">Yedek</h3>
+    <p class="grup-aciklama">Haftada bir yedek alıp kendinize WhatsApp'tan ya da e-postayla gönderin. Telefon değişirse ya da bilgiler silinirse yedekten geri yüklenir.</p>
+
+    <div id="yedekDugmeleri">
+      <button id="yedekAlDugme">Yedek al</button>
+      <button id="yedekYukleDugme" class="ikincil">Yedeği yükle</button>
+    </div>
+
+    <div id="yedekAlPanel" class="form" hidden>
+      <h3>Yedek al</h3>
+      <p>Aşağıdaki yazı bütün bilgilerinizin yedeği. "Kopyala"ya basın, sonra WhatsApp'ta kendinize yapıştırıp gönderin.</p>
+      <textarea id="yedekAlKutusu" readonly></textarea>
+      <p id="yedekAlMesaj" class="bilgi"></p>
+      <button id="yedekKopyalaDugme">Kopyala</button>
+      <button id="yedekAlKapatDugme" class="ikincil">Kapat</button>
+    </div>
+
+    <div id="yedekYuklePanel" class="form" hidden>
+      <h3>Yedeği yükle</h3>
+      <p>Daha önce aldığınız yedek yazısını aşağıdaki kutuya yapıştırın. Şu anki bilgilerin yerine yedekteki bilgiler gelir.</p>
+      <textarea id="yedekYukleKutusu"></textarea>
+      <p id="yedekHata" class="hata"></p>
+      <button id="yedekYukleOnayDugme">Yükle</button>
+      <button id="yedekYukleKapatDugme" class="ikincil">Vazgeç</button>
+    </div>
+  </div>
+
+  <!-- ===== BÖLÜM EKRANI: seçilen bölümün listesi ===== -->
+  <div id="anaEkran" hidden>
+
+
+    <!-- Veresiye ve Depolar bu bölümü kullanıyor -->
+    <div id="defterIcerik">
+
+    <h1 id="anaBaslik">Veresiye Defteri</h1>
+
+    <p id="toplamEtiket" class="aciklama">Toplam alacak</p>
+    <p id="toplamAlacak" class="buyuk-tutar"></p>
+    <p id="borcluSayisi" class="aciklama alt-bilgi"></p>
+    <p id="aylikAlim" class="aylik" hidden></p>
+
+    <input type="search" id="aramaKutusu" placeholder="İsim ya da telefon ile ara...">
+
+    <button id="yeniDugme">+ Yeni Müşteri</button>
+
+    <div id="yeniForm" class="form" hidden>
+      <label id="adEtiket" for="adKutusu">Ad Soyad</label>
+      <input type="text" id="adKutusu" autocomplete="off">
+      <datalist id="depoOnerileri"></datalist>
+
+      <label for="telKutusu">Telefon (isteğe bağlı)</label>
+      <input type="tel" id="telKutusu">
+
+      <p id="yeniHata" class="hata"></p>
+
+      <button id="kaydetDugme">Kaydet</button>
+      <button id="iptalDugme" class="ikincil">Vazgeç</button>
+    </div>
+
+    <ul id="liste"></ul>
+    </div>
+
+    <!-- POS gün sonu bölümü -->
+    <div id="posIcerik" hidden>
+      <h1>POS Gün Sonu</h1>
+
+      <p class="aciklama">Bu ay karttan gelen</p>
+      <p id="posBuAy" class="buyuk-tutar sifir"></p>
+      <p id="posGecenAy" class="aciklama alt-bilgi"></p>
+
+      <button id="posYeniDugme">+ Gün sonu yaz</button>
+
+      <div id="posForm" class="form" hidden>
+        <label for="posTarihKutusu">Tarih</label>
+        <input type="date" id="posTarihKutusu">
+
+        <label for="posTutarKutusu">Gün sonu toplamı (TL)</label>
+        <input type="text" id="posTutarKutusu" inputmode="decimal">
+
+        <label for="posNotKutusu">Not (isteğe bağlı)</label>
+        <input type="text" id="posNotKutusu" placeholder="Örnek: Ziraat POS">
+
+        <p id="posHata" class="hata"></p>
+
+        <button id="posKaydetDugme">Kaydet</button>
+        <button id="posIptalDugme" class="ikincil">Vazgeç</button>
+      </div>
+
+      <h3>Son günler</h3>
+      <ul id="posListe"></ul>
+    </div>
+
+    <!-- Vergi ve ödemeler bölümü -->
+    <div id="vergiIcerik" hidden>
+      <h1>Vergi ve Ödemeler</h1>
+
+      <p class="aciklama">Ödenecek toplam</p>
+      <p id="vergiToplam" class="buyuk-tutar"></p>
+      <p id="vergiDurum" class="aciklama alt-bilgi"></p>
+
+      <button id="vergiYeniDugme">+ Ödeme ekle</button>
+
+      <div id="vergiForm" class="form" hidden>
+        <label for="vergiTurKutusu">Ne ödemesi?</label>
+        <input type="text" id="vergiTurKutusu" autocomplete="off">
+        <div id="vergiTurDugmeleri" class="not-dugmeleri"></div>
+
+        <label for="vergiTutarKutusu">Tutar (TL)</label>
+        <input type="text" id="vergiTutarKutusu" inputmode="decimal">
+
+        <label for="vergiTarihKutusu">Son ödeme günü</label>
+        <input type="date" id="vergiTarihKutusu">
+
+        <label for="vergiNotKutusu">Not (isteğe bağlı)</label>
+        <input type="text" id="vergiNotKutusu" placeholder="Örnek: Kasım dönemi">
+
+        <p id="vergiHata" class="hata"></p>
+
+        <button id="vergiKaydetDugme">Kaydet</button>
+        <button id="vergiIptalDugme" class="ikincil">Vazgeç</button>
+      </div>
+
+      <h3>Ödenecekler</h3>
+      <ul id="vergiBekleyenler"></ul>
+
+      <h3>Ödenenler</h3>
+      <ul id="vergiOdenenler"></ul>
+    </div>
+  </div>
+
+  <!-- ===== KAYIT EKRANI: bir müşterinin ya da bir deponun borcu ve geçmişi ===== -->
+  <div id="kayitEkrani" hidden>
+    <button id="geriDugme" class="ikincil">← Listeye dön</button>
+
+    <h2 id="kayitAdi"></h2>
+    <p id="kayitTel" class="aciklama"></p>
+    <p id="kayitEtiket" class="aciklama">Toplam borç</p>
+    <p id="toplamBorc" class="buyuk-tutar"></p>
+
+    <div id="islemDugmeleri">
+      <button id="borcDugme" class="borc-dugme">Borç yaz</button>
+      <button id="odemeDugme" class="odeme-dugme">Ödeme al</button>
+    </div>
+
+    <div id="islemForm" class="form" hidden>
+      <h3 id="islemBaslik"></h3>
+
+      <label for="tutarKutusu">Tutar (TL)</label>
+      <input type="text" id="tutarKutusu" inputmode="decimal">
+
+      <label for="notKutusu">Not (isteğe bağlı)</label>
+      <input type="text" id="notKutusu">
+      <div id="notDugmeleri" class="not-dugmeleri"></div>
+
+      <p id="islemHata" class="hata"></p>
+
+      <button id="islemKaydetDugme">Kaydet</button>
+      <button id="islemIptalDugme" class="ikincil">Vazgeç</button>
+    </div>
+
+    <h3>Geçmiş işlemler</h3>
+    <ul id="gecmis"></ul>
+  </div>
+
+  <script>
+{
+// =====================================================================
+// ECZANE DEFTERİ
+// Programda iki bölüm var: Veresiye (müşteriler) ve Depolar.
+// İkisi de aynı şekilde çalışıyor: bir liste, her kaydın işlemleri,
+// borç ve ödeme. Sadece ekranda yazan kelimeler farklı.
+// Bu yüzden kodu bir kere yazıp, kelimeleri AYARLAR'dan alıyoruz.
+// =====================================================================
+
+
+// ---------- 1. AYARLAR: her bölümün ekranda yazan kelimeleri ----------
+const AYARLAR = {
+  veresiye: {
+    anahtar: "musteriler",          // tarayıcı hafızasındaki adı
+    baslik: "Veresiye Defteri",
+    toplamEtiket: "Toplam alacak",
+    sayiYazisi: " müşteride borç var",
+    sifirYazisi: "Borçlu müşteri yok",
+    yeniDugme: "+ Yeni Müşteri",
+    adEtiket: "Ad Soyad",
+    adUyari: "Lütfen müşterinin adını yazın.",
+    bosListe: "Henüz müşteri yok",
+    bulunamadi: "Bu isimde ya da numarada müşteri bulunamadı",
+    kayitEtiket: "Toplam borç",
+    borcDugme: "Borç yaz",
+    odemeDugme: "Ödeme al",
+    borcAdi: "Borç",
+    odemeAdi: "Ödeme",
+    aylikAlimGoster: false
+  },
+  depo: {
+    anahtar: "depolar",
+    baslik: "Depo Borçları",
+    toplamEtiket: "Depolara toplam borç",
+    sayiYazisi: " depoya borç var",
+    sifirYazisi: "Depolara borç yok",
+    yeniDugme: "+ Yeni Depo",
+    adEtiket: "Depo adı",
+    adUyari: "Lütfen deponun adını yazın.",
+    bosListe: "Henüz depo yok",
+    bulunamadi: "Bu isimde ya da numarada depo bulunamadı",
+    kayitEtiket: "Depoya borç",
+    borcDugme: "Alım yaz",
+    odemeDugme: "Ödeme yap",
+    borcAdi: "Alım",
+    odemeAdi: "Ödeme",
+    aylikAlimGoster: true
+  }
+};
+
+
+// Türkiye'deki büyük ecza depoları ve eczacı kooperatifleri.
+// Program ilk açıldığında Depolar listesine eklenirler.
+const DEPO_ONERILERI = [
+  "Selçuk Ecza Deposu",
+  "As Ecza Deposu",
+  "Alliance Healthcare (Hedef Alliance)",
+  "Nevzat Ecza Deposu",
+  "Dilek Ecza Deposu",
+  "BEK (Bursa Eczacılar Kooperatifi)",
+  "İSKOOP (İstanbul Eczacılar Kooperatifi)"
+];
+
+
+// Not kutusunun altında çıkan hazır not düğmeleri.
+// Baban kendi notlarını yazdıkça en çok kullandıkları öne geçer,
+// bunlar sadece başlangıçta boş kalmasın diye var.
+const VARSAYILAN_NOTLAR = {
+  veresiye: {
+    borc: ["Reçete farkı", "Kozmetik", "Vitamin", "Bebek ürünü"],
+    odeme: ["Nakit", "Kartla", "Havale"]
+  },
+  depo: {
+    borc: ["Fatura", "İrsaliye"],
+    odeme: ["Havale", "Çek", "Senet", "Kartla"]
+  }
+};
+
+
+// ---------- 2. VERİ ----------
+// Bazı yerlerde (örneğin önizleme pencerelerinde) tarayıcı hafızası kapalı olabilir.
+// "try / catch": dene, hata çıkarsa programı durdurma, catch içindekini yap.
+let hafizaCalisiyor = true;
+
+// Denemeler sırasında girilen müşteri, borç, POS ve vergi bilgilerini
+// BİR KERE siler. "temizBaslangic" işareti konunca bir daha çalışmaz,
+// yani babanın gireceği gerçek bilgiler silinmez.
+try {
+  if (localStorage.getItem("temizBaslangic") !== "1") {
+    for (const anahtar of ["musteriler", "depolar", "pos", "vergiler", "depolarEklendi", "aktifBolum"]) {
+      localStorage.removeItem(anahtar);
+    }
+    localStorage.setItem("temizBaslangic", "1");
+  }
+} catch (hata) {}
+
+function hafizadanOku(anahtar) {
+  try {
+    return JSON.parse(localStorage.getItem(anahtar)) || [];
+  } catch (hata) {
+    hafizaCalisiyor = false;
+    return [];
+  }
+}
+
+function hafizayaYaz(anahtar, deger) {
+  try {
+    localStorage.setItem(anahtar, JSON.stringify(deger));
+  } catch (hata) {
+    hafizaCalisiyor = false;
+  }
+  document.getElementById("hafizaUyarisi").hidden = hafizaCalisiyor;
+}
+
+// İki bölümün verisi ayrı ayrı tutuluyor
+const veri = {
+  veresiye: hafizadanOku("musteriler"),
+  depo: hafizadanOku("depolar")
+};
+
+// Şu an hangi bölüm açık: "veresiye", "depo", "pos" ya da "vergi"
+let aktifBolum = "veresiye";
+
+// Açık bölümün ayarlarını ve kayıtlarını veren kısa fonksiyonlar
+function ayar() {
+  return AYARLAR[aktifBolum];
+}
+
+function kayitlar() {
+  return veri[aktifBolum];
+}
+
+// Açık bölümün kayıtlarını hafızaya yazar
+function kaydet() {
+  hafizayaYaz(ayar().anahtar, kayitlar());
+}
+
+// Eski kayıtları yeni yapıya çevir: her kaydın bir numarası (id)
+// ve bir işlem listesi olsun.
+for (const bolum of ["veresiye", "depo"]) {
+  for (const kayit of veri[bolum]) {
+    if (!kayit.id) {
+      kayit.id = Date.now() + Math.random();
+    }
+    if (!kayit.islemler) {
+      kayit.islemler = [];
+    }
+    delete kayit.borc;
+  }
+  hafizayaYaz(AYARLAR[bolum].anahtar, veri[bolum]);
+}
+
+
+// İlk açılışta büyük depoları Depolar listesine BİR KERE ekle.
+// "depolarEklendi" işareti sayesinde sonraki açılışlarda tekrar eklenmez.
+let depolarEklendi = false;
+try {
+  depolarEklendi = localStorage.getItem("depolarEklendi") === "evet";
+} catch (hata) {}
+
+if (!depolarEklendi) {
+  for (const isim of DEPO_ONERILERI) {
+    // Bu isimde bir depo zaten var mı?
+    const varMi = veri.depo.some(function (kayit) {
+      return kayit.ad === isim;
+    });
+
+    if (!varMi) {
+      veri.depo.push({
+        id: Date.now() + Math.random(),
+        ad: isim,
+        telefon: "",
+        islemler: []
+      });
+    }
+  }
+  hafizayaYaz("depolar", veri.depo);
+  try {
+    localStorage.setItem("depolarEklendi", "evet");
+  } catch (hata) {}
+}
+
+
+// ---------- 3. HESAP FONKSİYONLARI ----------
+// Bir kaydın toplam borcunu işlemlerinden hesaplar.
+// Borç (alım) eklenir, ödeme çıkarılır.
+function toplamBorc(kayit) {
+  let toplam = 0;
+  for (const islem of kayit.islemler) {
+    if (islem.tur === "borc") {
+      toplam = toplam + islem.tutar;
+    } else {
+      toplam = toplam - islem.tutar;
+    }
+  }
+  return Math.round(toplam * 100) / 100; // kuruş hatalarını önler
+}
+
+// 1250.5 sayısını "1.250,50 TL" şeklinde yazar.
+function paraYaz(sayi) {
+  let basamak = 0;
+  if (sayi % 1 !== 0) {
+    basamak = 2;
+  }
+  return sayi.toLocaleString("tr-TR", { minimumFractionDigits: basamak, maximumFractionDigits: 2 }) + " TL";
+}
+
+// Telefon numarasından sadece rakamları bırakır ve başındaki 0 ya da 90'ı atar.
+function sadeceRakam(yazi) {
+  let rakamlar = yazi.replace(/\D/g, "");
+  if (rakamlar.startsWith("90") && (rakamlar.length > 10 || yazi.trim().startsWith("+"))) {
+    rakamlar = rakamlar.slice(2);
+  }
+  if (rakamlar.startsWith("0")) {
+    rakamlar = rakamlar.slice(1);
+  }
+  return rakamlar;
+}
+
+// Bir kaydın en son ne zaman kullanıldığını sayı olarak verir.
+// Yeni eklenince ya da işlem yazılınca "sonKullanim" güncellenir.
+// Eski kayıtlarda bu bilgi yoksa son işlemin tarihine bakılır.
+function sonKullanimZamani(kayit) {
+  if (kayit.sonKullanim) {
+    return kayit.sonKullanim;
+  }
+  if (kayit.islemler.length > 0) {
+    const sonIslem = kayit.islemler[kayit.islemler.length - 1];
+    return new Date(sonIslem.tarih).getTime();
+  }
+  return 0; // hiç kullanılmamış: en sona
+}
+
+// Bu ay yapılan alımların (borç işlemlerinin) toplamı
+function buAykiAlimlar() {
+  const bugun = new Date();
+  let toplam = 0;
+  for (const kayit of kayitlar()) {
+    for (const islem of kayit.islemler) {
+      const tarih = new Date(islem.tarih);
+      const ayniAy = tarih.getFullYear() === bugun.getFullYear() && tarih.getMonth() === bugun.getMonth();
+      if (islem.tur === "borc" && ayniAy) {
+        toplam = toplam + islem.tutar;
+      }
+    }
+  }
+  return Math.round(toplam * 100) / 100;
+}
+
+// Bir kutunun altındaki kırmızı uyarı yazısını gösterir ya da siler.
+function uyar(yer, mesaj) {
+  document.getElementById(yer).textContent = mesaj;
+}
+
+
+// ---------- 4. SAYFADAKİ PARÇALARI BUL ----------
+const $ = function (id) {
+  return document.getElementById(id);
+};
+
+// Ana sayfa ve yan menü
+const menuEkrani = $("menuEkrani");
+const yanMenu = $("yanMenu");
+const perde = $("perde");
+const menuAcDugme = $("menuAcDugme");
+const menuKapatDugme = $("menuKapatDugme");
+const vergiIcerik = $("vergiIcerik");
+const defterIcerik = $("defterIcerik");
+const posIcerik = $("posIcerik");
+
+// Ana ekran
+const anaEkran = $("anaEkran");
+const anaBaslik = $("anaBaslik");
+const toplamEtiket = $("toplamEtiket");
+const toplamAlacakYazisi = $("toplamAlacak");
+const borcluSayisiYazisi = $("borcluSayisi");
+const aylikAlimYazisi = $("aylikAlim");
+const aramaKutusu = $("aramaKutusu");
+const liste = $("liste");
+const yeniDugme = $("yeniDugme");
+const yeniForm = $("yeniForm");
+const adEtiket = $("adEtiket");
+const adKutusu = $("adKutusu");
+const depoOnerileri = $("depoOnerileri");
+const telKutusu = $("telKutusu");
+const kaydetDugme = $("kaydetDugme");
+const iptalDugme = $("iptalDugme");
+
+// Kayıt ekranı (bir müşteri ya da bir depo)
+const kayitEkrani = $("kayitEkrani");
+const geriDugme = $("geriDugme");
+const kayitAdi = $("kayitAdi");
+const kayitTel = $("kayitTel");
+const kayitEtiket = $("kayitEtiket");
+const toplamBorcYazisi = $("toplamBorc");
+const islemDugmeleri = $("islemDugmeleri");
+const borcDugme = $("borcDugme");
+const odemeDugme = $("odemeDugme");
+const islemForm = $("islemForm");
+const islemBaslik = $("islemBaslik");
+const tutarKutusu = $("tutarKutusu");
+const notKutusu = $("notKutusu");
+const notDugmeleri = $("notDugmeleri");
+const islemKaydetDugme = $("islemKaydetDugme");
+const islemIptalDugme = $("islemIptalDugme");
+const gecmis = $("gecmis");
+
+// Şu an hangi kayıt açık, ve borç mu ödeme mi yazılıyor
+let seciliKayit = null;
+let islemTuru = null;
+
+
+// ---------- 5. ANA MENÜ VE BÖLÜM AÇMA ----------
+function bolumuAc(bolum) {
+  aktifBolum = bolum;
+  yanMenudeIsaretle(bolum);
+
+  // Menüyü gizle, bölüm ekranını göster
+  menuEkrani.hidden = true;
+  kayitEkrani.hidden = true;
+  anaEkran.hidden = false;
+  window.scrollTo(0, 0);
+
+  // POS ve Vergi ayrı ekranlar. Sadece seçili olanı göster.
+  posIcerik.hidden = bolum !== "pos";
+  vergiIcerik.hidden = bolum !== "vergi";
+  defterIcerik.hidden = bolum === "pos" || bolum === "vergi";
+
+  if (bolum === "pos") {
+    posFormunuKapat();
+    posListesiniGoster();
+    return;
+  }
+  if (bolum === "vergi") {
+    vergiFormunuKapat();
+    vergiListesiniGoster();
+    return;
+  }
+
+  // Ekrandaki kelimeleri bu bölümün ayarlarından al
+  anaBaslik.textContent = ayar().baslik;
+  toplamEtiket.textContent = ayar().toplamEtiket;
+  yeniDugme.textContent = ayar().yeniDugme;
+  adEtiket.textContent = ayar().adEtiket;
+  aylikAlimYazisi.hidden = !ayar().aylikAlimGoster;
+
+  aramaKutusu.value = "";
+  formuKapat();
+  listeyiGoster();
+}
+
+// Ana sayfadaki her karta basınca o bölüm açılır.
+// Hangi bölüm olduğu kartın data-bolum yazısında duruyor.
+for (const kart of document.querySelectorAll(".menu-kart")) {
+  kart.addEventListener("click", function () {
+    bolumuAc(kart.dataset.bolum);
+  });
+}
+
+
+// ---------- YAN MENÜ ----------
+function yanMenuyuAc() {
+  yanMenu.classList.add("acik");
+  yanMenu.setAttribute("aria-hidden", "false");
+  menuAcDugme.setAttribute("aria-expanded", "true");
+  perde.hidden = false;
+}
+
+function yanMenuyuKapat() {
+  yanMenu.classList.remove("acik");
+  yanMenu.setAttribute("aria-hidden", "true");
+  menuAcDugme.setAttribute("aria-expanded", "false");
+  perde.hidden = true;
+}
+
+// Şu an açık olan sayfayı yan menüde koyu renkle işaretler
+function yanMenudeIsaretle(hedef) {
+  for (const oge of document.querySelectorAll(".yan-oge")) {
+    oge.classList.toggle("secili", oge.dataset.git === hedef);
+  }
+}
+
+menuAcDugme.addEventListener("click", yanMenuyuAc);
+menuKapatDugme.addEventListener("click", yanMenuyuKapat);
+perde.addEventListener("click", yanMenuyuKapat); // karartılmış yere basınca kapanır
+
+// Bilgisayarda Esc tuşuna basınca da kapansın
+document.addEventListener("keydown", function (olay) {
+  if (olay.key === "Escape") {
+    yanMenuyuKapat();
+  }
+});
+
+// Yan menüdeki her seçenek: menüyü kapat, sonra o sayfayı aç
+for (const oge of document.querySelectorAll(".yan-oge")) {
+  oge.addEventListener("click", function () {
+    yanMenuyuKapat();
+    if (oge.dataset.git === "anasayfa") {
+      menuyuGoster();
+    } else {
+      bolumuAc(oge.dataset.git);
+    }
+  });
+}
+
+
+// ---------- 6. ANA EKRAN: ÜSTTEKİ TOPLAMLAR ----------
+// Bütün kayıtların borçlarını toplar. Borcu 0 olanları ya da
+// fazla ödeme yapılmış olanları (eksi borç) toplama katmaz.
+function toplamlariGoster() {
+  let toplam = 0;
+  let borcluSayisi = 0;
+
+  for (const kayit of kayitlar()) {
+    const borc = toplamBorc(kayit);
+    if (borc > 0) {
+      toplam = toplam + borc;
+      borcluSayisi = borcluSayisi + 1;
+    }
+  }
+
+  toplam = Math.round(toplam * 100) / 100;
+  toplamAlacakYazisi.textContent = paraYaz(toplam);
+
+  if (toplam > 0) {
+    toplamAlacakYazisi.className = "buyuk-tutar";
+    borcluSayisiYazisi.textContent = borcluSayisi + ayar().sayiYazisi;
+  } else {
+    toplamAlacakYazisi.className = "buyuk-tutar sifir";
+    borcluSayisiYazisi.textContent = ayar().sifirYazisi;
+  }
+
+  if (ayar().aylikAlimGoster) {
+    aylikAlimYazisi.textContent = "Bu ay alınan ilaç: " + paraYaz(buAykiAlimlar());
+  }
+}
+
+
+// ---------- 7. ANA EKRAN: LİSTEYİ ÇİZ ----------
+function listeyiGoster() {
+  toplamlariGoster(); // liste her çizildiğinde toplamlar da güncellenir
+  liste.innerHTML = "";
+
+  if (kayitlar().length === 0) {
+    liste.innerHTML = "<li>" + ayar().bosListe + "</li>";
+    return;
+  }
+
+  // Arama kutusundaki yazıyı küçük harfe çevir (Türkçe kurallarıyla: I → ı, İ → i)
+  const aranan = aramaKutusu.value.trim().toLocaleLowerCase("tr-TR");
+
+  // Kutuya rakam yazıldıysa telefonla aranıyor demektir.
+  const telefonlaAraniyor = /\d/.test(aramaKutusu.value);
+  const arananRakam = sadeceRakam(aramaKutusu.value);
+
+  // Adında aranan yazı geçenleri VEYA telefonunda aranan rakamlar geçenleri al
+  const bulunanlar = kayitlar().filter(function (kayit) {
+    const adUyuyor = kayit.ad.toLocaleLowerCase("tr-TR").includes(aranan);
+    const telefonUyuyor = sadeceRakam(kayit.telefon || "").includes(arananRakam);
+    return adUyuyor || (telefonlaAraniyor && telefonUyuyor);
+  });
+
+  if (bulunanlar.length === 0) {
+    liste.innerHTML = "<li>" + ayar().bulunamadi + "</li>";
+    return;
+  }
+
+  // Son kullanılan en üstte olacak şekilde sırala.
+  // sort: iki kaydı karşılaştırır; sonuç pozitifse b, a'nın önüne geçer.
+  bulunanlar.sort(function (a, b) {
+    return sonKullanimZamani(b) - sonKullanimZamani(a);
+  });
+
+  for (const kayit of bulunanlar) {
+    const satir = document.createElement("li");
+    satir.className = "tiklanir";
+
+    // Sol taraf: isim, altında küçük yazıyla telefon
+    const sol = document.createElement("span");
+    sol.className = "sol";
+
+    const ad = document.createElement("span");
+    ad.textContent = kayit.ad;
+    sol.append(ad);
+
+    if (kayit.telefon) {
+      const tel = document.createElement("span");
+      tel.className = "kucuk";
+      tel.textContent = kayit.telefon;
+      sol.append(tel);
+    }
+
+    const borc = toplamBorc(kayit);
+    const tutar = document.createElement("span");
+    tutar.textContent = paraYaz(borc);
+    if (borc <= 0) {
+      tutar.className = "tutar sifir";
+    } else {
+      tutar.className = "tutar";
+    }
+
+    satir.append(sol, tutar);
+
+    // Satıra basılınca o kaydın ekranını aç
+    satir.addEventListener("click", function () {
+      kaydiAc(kayit);
+    });
+
+    liste.append(satir);
+  }
+}
+
+// Arama kutusuna her harf yazıldığında listeyi yeniden çiz
+aramaKutusu.addEventListener("input", listeyiGoster);
+
+
+// ---------- 8. ANA EKRAN: YENİ KAYIT ----------
+yeniDugme.addEventListener("click", function () {
+  onerileriHazirla();
+  yeniForm.hidden = false;
+  yeniDugme.hidden = true;
+  adKutusu.focus();
+});
+
+// Depolar bölümündeyken isim kutusuna öneri listesini bağlar.
+// Zaten eklenmiş depoları önerilerden çıkarır.
+function onerileriHazirla() {
+  if (aktifBolum !== "depo") {
+    adKutusu.removeAttribute("list"); // veresiyede öneri yok
+    return;
+  }
+
+  const eklenmisler = kayitlar().map(function (kayit) {
+    return kayit.ad;
+  });
+
+  depoOnerileri.innerHTML = "";
+  for (const isim of DEPO_ONERILERI) {
+    if (!eklenmisler.includes(isim)) {
+      const secenek = document.createElement("option");
+      secenek.value = isim;
+      depoOnerileri.append(secenek);
+    }
+  }
+
+  adKutusu.setAttribute("list", "depoOnerileri");
+}
+
+iptalDugme.addEventListener("click", formuKapat);
+
+kaydetDugme.addEventListener("click", function () {
+  const ad = adKutusu.value.trim();
+
+  if (ad === "") {
+    uyar("yeniHata", ayar().adUyari);
+    return;
+  }
+  uyar("yeniHata", "");
+
+  kayitlar().push({
+    id: Date.now(),
+    ad: ad,
+    telefon: telKutusu.value.trim(),
+    islemler: [],
+    sonKullanim: Date.now()
+  });
+
+  kaydet();
+  listeyiGoster();
+  formuKapat();
+});
+
+function formuKapat() {
+  adKutusu.value = "";
+  telKutusu.value = "";
+  uyar("yeniHata", "");
+  yeniForm.hidden = true;
+  yeniDugme.hidden = false;
+}
+
+
+// ---------- 9. KAYIT EKRANI ----------
+function kaydiAc(kayit) {
+  seciliKayit = kayit;
+  anaEkran.hidden = true;
+  kayitEkrani.hidden = false;
+
+  kayitEtiket.textContent = ayar().kayitEtiket;
+  borcDugme.textContent = ayar().borcDugme;
+  odemeDugme.textContent = ayar().odemeDugme;
+
+  islemFormunuKapat();
+  kayitEkraniniGoster();
+  window.scrollTo(0, 0);
+}
+
+function kayitEkraniniGoster() {
+  kayitAdi.textContent = seciliKayit.ad;
+  kayitTel.textContent = seciliKayit.telefon || "";
+
+  const borc = toplamBorc(seciliKayit);
+  toplamBorcYazisi.textContent = paraYaz(borc);
+  if (borc <= 0) {
+    toplamBorcYazisi.className = "buyuk-tutar sifir";
+  } else {
+    toplamBorcYazisi.className = "buyuk-tutar";
+  }
+
+  // Geçmiş işlemler: en yenisi en üstte
+  gecmis.innerHTML = "";
+
+  if (seciliKayit.islemler.length === 0) {
+    gecmis.innerHTML = "<li>Henüz işlem yok</li>";
+    return;
+  }
+
+  const islemler = seciliKayit.islemler.slice().reverse();
+
+  for (const islem of islemler) {
+    const satir = document.createElement("li");
+
+    const sol = document.createElement("span");
+    sol.className = "sol";
+
+    const baslik = document.createElement("span");
+    if (islem.tur === "borc") {
+      baslik.textContent = ayar().borcAdi;
+    } else {
+      baslik.textContent = ayar().odemeAdi;
+    }
+
+    const detay = document.createElement("span");
+    detay.className = "kucuk";
+    const tarih = new Date(islem.tarih).toLocaleDateString("tr-TR");
+    if (islem.not) {
+      detay.textContent = tarih + " · " + islem.not;
+    } else {
+      detay.textContent = tarih;
+    }
+
+    sol.append(baslik, detay);
+
+    const tutar = document.createElement("span");
+    if (islem.tur === "borc") {
+      tutar.textContent = "+ " + paraYaz(islem.tutar);
+      tutar.className = "tutar";
+    } else {
+      tutar.textContent = "− " + paraYaz(islem.tutar);
+      tutar.className = "tutar sifir";
+    }
+
+    satir.append(sol, tutar);
+    gecmis.append(satir);
+  }
+}
+
+geriDugme.addEventListener("click", function () {
+  seciliKayit = null;
+  kayitEkrani.hidden = true;
+  anaEkran.hidden = false;
+  listeyiGoster();
+});
+
+
+// ---------- 10. BORÇ / ÖDEME YAZ ----------
+borcDugme.addEventListener("click", function () {
+  islemFormunuAc("borc");
+});
+
+odemeDugme.addEventListener("click", function () {
+  islemFormunuAc("odeme");
+});
+
+function islemFormunuAc(tur) {
+  islemTuru = tur;
+  if (tur === "borc") {
+    islemBaslik.textContent = ayar().borcDugme;
+  } else {
+    islemBaslik.textContent = ayar().odemeDugme;
+  }
+  notDugmeleriniGoster();
+  islemDugmeleri.hidden = true;
+  islemForm.hidden = false;
+  tutarKutusu.focus();
+}
+
+// Bu bölümde ve bu işlem türünde en çok yazılan notları bulur.
+// En çok kullanılan en başta olur, en fazla 6 tane döner.
+function notOnerileri() {
+  // sayac: her notun kaç kere yazıldığı. Örnek: { "Parol": 5, "Nakit": 2 }
+  const sayac = {};
+  for (const kayit of kayitlar()) {
+    for (const islem of kayit.islemler) {
+      if (islem.tur === islemTuru && islem.not) {
+        sayac[islem.not] = (sayac[islem.not] || 0) + 1;
+      }
+    }
+  }
+
+  // Notları kullanım sayısına göre büyükten küçüğe sırala
+  const oneriler = Object.keys(sayac).sort(function (a, b) {
+    return sayac[b] - sayac[a];
+  });
+
+  // Yer kalırsa hazır notlarla tamamla
+  for (const not of VARSAYILAN_NOTLAR[aktifBolum][islemTuru]) {
+    if (!oneriler.includes(not)) {
+      oneriler.push(not);
+    }
+  }
+
+  return oneriler.slice(0, 6); // ilk 6 tanesi
+}
+
+function notDugmeleriniGoster() {
+  notDugmeleri.innerHTML = "";
+
+  for (const not of notOnerileri()) {
+    const dugme = document.createElement("button");
+    dugme.type = "button";
+    dugme.className = "not-dugme";
+    dugme.textContent = not;
+
+    // Düğmeye basınca not kutusuna o yazı yazılır
+    dugme.addEventListener("click", function () {
+      notKutusu.value = not;
+      notSeciminiTemizle();
+      dugme.classList.add("secili");
+    });
+
+    notDugmeleri.append(dugme);
+  }
+}
+
+function notSeciminiTemizle() {
+  for (const dugme of notDugmeleri.children) {
+    dugme.classList.remove("secili");
+  }
+}
+
+// Baban not kutusuna kendisi yazarsa seçili düğme işareti kalksın
+notKutusu.addEventListener("input", notSeciminiTemizle);
+
+function islemFormunuKapat() {
+  tutarKutusu.value = "";
+  notKutusu.value = "";
+  uyar("islemHata", "");
+  islemForm.hidden = true;
+  islemDugmeleri.hidden = false;
+}
+
+islemIptalDugme.addEventListener("click", islemFormunuKapat);
+
+islemKaydetDugme.addEventListener("click", function () {
+  // "150,50" yazılırsa virgülü noktaya çevir, sonra sayıya dönüştür
+  const tutar = parseFloat(tutarKutusu.value.replace(",", "."));
+
+  if (isNaN(tutar) || tutar <= 0) {
+    uyar("islemHata", "Lütfen geçerli bir tutar yazın. Örnek: 150 veya 150,50");
+    return;
+  }
+  uyar("islemHata", "");
+
+  seciliKayit.islemler.push({
+    tur: islemTuru,
+    tutar: tutar,
+    not: notKutusu.value.trim(),
+    tarih: new Date().toISOString()
+  });
+  seciliKayit.sonKullanim = Date.now(); // listede en üste çıksın
+
+  kaydet();
+  islemFormunuKapat();
+  kayitEkraniniGoster();
+});
+
+
+// ---------- 11. POS GÜN SONU ----------
+// Her gün sonu kaydı: { id, tarih: "2026-12-19", tutar, not }
+let posKayitlari = hafizadanOku("pos");
+
+const posBuAyYazisi = $("posBuAy");
+const posGecenAyYazisi = $("posGecenAy");
+const posYeniDugme = $("posYeniDugme");
+const posForm = $("posForm");
+const posTarihKutusu = $("posTarihKutusu");
+const posTutarKutusu = $("posTutarKutusu");
+const posNotKutusu = $("posNotKutusu");
+const posKaydetDugme = $("posKaydetDugme");
+const posIptalDugme = $("posIptalDugme");
+const posListe = $("posListe");
+
+// Aynı güne ikinci kez yazılırken "emin misin" için bekleyen tarih
+let posOnayBekleyenTarih = null;
+
+// Bugünün tarihini "2026-12-19" şeklinde verir (babanın saatine göre).
+function bugununTarihi() {
+  const bugun = new Date();
+  const ay = String(bugun.getMonth() + 1).padStart(2, "0");
+  const gun = String(bugun.getDate()).padStart(2, "0");
+  return bugun.getFullYear() + "-" + ay + "-" + gun;
+}
+
+// "2026-12-19" yazısını tarihe çevirir.
+// new Date("2026-12-19") yazsaydık saat farkı yüzünden bir önceki gün çıkabilirdi.
+function tarihYap(yazi) {
+  const parcalar = yazi.split("-"); // ["2026", "12", "19"]
+  return new Date(Number(parcalar[0]), Number(parcalar[1]) - 1, Number(parcalar[2]));
+}
+
+// Bir ayın POS toplamı. ayFarki 0 ise bu ay, -1 ise geçen ay.
+function posAyToplami(ayFarki) {
+  const bugun = new Date();
+  const hedef = new Date(bugun.getFullYear(), bugun.getMonth() + ayFarki, 1);
+  let toplam = 0;
+  for (const kayit of posKayitlari) {
+    const tarih = tarihYap(kayit.tarih);
+    if (tarih.getFullYear() === hedef.getFullYear() && tarih.getMonth() === hedef.getMonth()) {
+      toplam = toplam + kayit.tutar;
+    }
+  }
+  return Math.round(toplam * 100) / 100;
+}
+
+function posListesiniGoster() {
+  posBuAyYazisi.textContent = paraYaz(posAyToplami(0));
+  posGecenAyYazisi.textContent = "Geçen ay: " + paraYaz(posAyToplami(-1));
+
+  posListe.innerHTML = "";
+
+  if (posKayitlari.length === 0) {
+    posListe.innerHTML = "<li>Henüz gün sonu yazılmadı</li>";
+    return;
+  }
+
+  // En yeni gün en üstte. "2026-12-19" gibi yazılar alfabetik sıralanınca
+  // tarih sırasına da girmiş olur.
+  const sirali = posKayitlari.slice().sort(function (a, b) {
+    if (a.tarih === b.tarih) {
+      return b.id - a.id;
+    }
+    return a.tarih < b.tarih ? 1 : -1;
+  });
+
+  for (const kayit of sirali) {
+    const satir = document.createElement("li");
+
+    const sol = document.createElement("span");
+    sol.className = "sol";
+
+    const gun = document.createElement("span");
+    gun.textContent = tarihYap(kayit.tarih).toLocaleDateString("tr-TR", {
+      day: "numeric",
+      month: "long",
+      weekday: "long"
+    });
+    sol.append(gun);
+
+    if (kayit.not) {
+      const not = document.createElement("span");
+      not.className = "kucuk";
+      not.textContent = kayit.not;
+      sol.append(not);
+    }
+
+    const tutar = document.createElement("span");
+    tutar.className = "tutar sifir"; // gelen para: yeşil
+    tutar.textContent = paraYaz(kayit.tutar);
+
+    satir.append(sol, tutar);
+    posListe.append(satir);
+  }
+}
+
+posYeniDugme.addEventListener("click", function () {
+  posTarihKutusu.value = bugununTarihi();
+  posTarihKutusu.max = bugununTarihi(); // ileri tarih seçilemesin
+  posForm.hidden = false;
+  posYeniDugme.hidden = true;
+  posTutarKutusu.focus();
+});
+
+posIptalDugme.addEventListener("click", posFormunuKapat);
+
+// Tarih ya da tutar değişirse "emin misin" sorusu sıfırlansın
+posTarihKutusu.addEventListener("input", function () {
+  posOnayBekleyenTarih = null;
+  uyar("posHata", "");
+});
+
+posKaydetDugme.addEventListener("click", function () {
+  const tarih = posTarihKutusu.value;
+  const tutar = parseFloat(posTutarKutusu.value.replace(",", "."));
+
+  if (tarih === "") {
+    uyar("posHata", "Lütfen tarihi seçin.");
+    return;
+  }
+  if (tarih > bugununTarihi()) {
+    uyar("posHata", "İleri bir tarih seçilemez.");
+    return;
+  }
+  if (isNaN(tutar) || tutar <= 0) {
+    uyar("posHata", "Lütfen geçerli bir tutar yazın. Örnek: 2500 veya 2500,50");
+    return;
+  }
+
+  // Bu güne daha önce yazılmış mı? Yazılmışsa bir kere uyar,
+  // baban tekrar Kaydet'e basarsa yine de ekle (iki POS cihazı olabilir).
+  const ayniGun = posKayitlari.filter(function (kayit) {
+    return kayit.tarih === tarih;
+  });
+  if (ayniGun.length > 0 && posOnayBekleyenTarih !== tarih) {
+    let oGunToplam = 0;
+    for (const kayit of ayniGun) {
+      oGunToplam = oGunToplam + kayit.tutar;
+    }
+    uyar("posHata", "Bu güne zaten " + paraYaz(oGunToplam) + " yazılmış. Yine de eklemek için tekrar Kaydet'e basın.");
+    posOnayBekleyenTarih = tarih;
+    return;
+  }
+
+  posKayitlari.push({
+    id: Date.now(),
+    tarih: tarih,
+    tutar: tutar,
+    not: posNotKutusu.value.trim()
+  });
+
+  hafizayaYaz("pos", posKayitlari);
+  posFormunuKapat();
+  posListesiniGoster();
+});
+
+function posFormunuKapat() {
+  posTutarKutusu.value = "";
+  posNotKutusu.value = "";
+  posOnayBekleyenTarih = null;
+  uyar("posHata", "");
+  posForm.hidden = true;
+  posYeniDugme.hidden = false;
+}
+
+
+// ---------- 12. VERGİ VE ÖDEMELER ----------
+// Program vergiyi HESAPLAMAZ. Tutarı mali müşavir söyler, baban yazar.
+// Program son günü yaklaşanı ve geçeni gösterir.
+// Her kayıt: { id, tur, tutar, sonTarih: "2026-12-26", not, odendi, odemeTarihi }
+let vergiKayitlari = hafizadanOku("vergiler");
+
+const VERGI_TURLERI = ["KDV", "Muhtasar ve SGK", "Geçici vergi", "Gelir vergisi", "Bağ-Kur", "Kira stopajı"];
+
+const vergiToplamYazisi = $("vergiToplam");
+const vergiDurumYazisi = $("vergiDurum");
+const vergiYeniDugme = $("vergiYeniDugme");
+const vergiForm = $("vergiForm");
+const vergiTurKutusu = $("vergiTurKutusu");
+const vergiTurDugmeleri = $("vergiTurDugmeleri");
+const vergiTutarKutusu = $("vergiTutarKutusu");
+const vergiTarihKutusu = $("vergiTarihKutusu");
+const vergiNotKutusu = $("vergiNotKutusu");
+const vergiKaydetDugme = $("vergiKaydetDugme");
+const vergiIptalDugme = $("vergiIptalDugme");
+const vergiBekleyenler = $("vergiBekleyenler");
+const vergiOdenenler = $("vergiOdenenler");
+
+// Bugünden son güne kaç gün var. Eksi çıkarsa günü geçmiş demektir.
+function kalanGun(sonTarih) {
+  const birGun = 24 * 60 * 60 * 1000; // bir günün milisaniye karşılığı
+  const fark = tarihYap(sonTarih) - tarihYap(bugununTarihi());
+  return Math.round(fark / birGun);
+}
+
+function kisaTarih(yazi) {
+  return tarihYap(yazi).toLocaleDateString("tr-TR", { day: "numeric", month: "long" });
+}
+
+function vergiListesiniGoster() {
+  const bekleyenler = vergiKayitlari.filter(function (kayit) {
+    return !kayit.odendi;
+  });
+  const odenenler = vergiKayitlari.filter(function (kayit) {
+    return kayit.odendi;
+  });
+
+  // Üstteki toplam ve durum yazısı
+  let toplam = 0;
+  let gecenSayisi = 0;
+  for (const kayit of bekleyenler) {
+    toplam = toplam + kayit.tutar;
+    if (kalanGun(kayit.sonTarih) < 0) {
+      gecenSayisi = gecenSayisi + 1;
+    }
+  }
+  toplam = Math.round(toplam * 100) / 100;
+  vergiToplamYazisi.textContent = paraYaz(toplam);
+  vergiToplamYazisi.className = toplam > 0 ? "buyuk-tutar" : "buyuk-tutar sifir";
+
+  if (bekleyenler.length === 0) {
+    vergiDurumYazisi.textContent = "Bekleyen ödeme yok";
+  } else if (gecenSayisi > 0) {
+    vergiDurumYazisi.textContent = bekleyenler.length + " ödeme bekliyor, " + gecenSayisi + " tanesinin günü geçti";
+  } else {
+    vergiDurumYazisi.textContent = bekleyenler.length + " ödeme bekliyor";
+  }
+
+  // Ödenecekler: son günü en yakın olan en üstte
+  bekleyenler.sort(function (a, b) {
+    return a.sonTarih < b.sonTarih ? -1 : 1;
+  });
+
+  vergiBekleyenler.innerHTML = "";
+  if (bekleyenler.length === 0) {
+    vergiBekleyenler.innerHTML = "<li>Ödenecek bir şey yok</li>";
+  }
+
+  for (const kayit of bekleyenler) {
+    const satir = document.createElement("li");
+
+    const sol = document.createElement("span");
+    sol.className = "sol";
+
+    const tur = document.createElement("span");
+    tur.textContent = kayit.tur;
+    sol.append(tur);
+
+    // "Son gün: 26 Aralık · 7 gün kaldı" ya da "Günü 3 gün geçti"
+    const gun = kalanGun(kayit.sonTarih);
+    const durum = document.createElement("span");
+    durum.className = "kucuk";
+    let durumYazisi = "Son gün: " + kisaTarih(kayit.sonTarih) + " · ";
+    if (gun > 0) {
+      durumYazisi = durumYazisi + gun + " gün kaldı";
+    } else if (gun === 0) {
+      durumYazisi = durumYazisi + "bugün son gün";
+      durum.classList.add("gecti");
+    } else {
+      durumYazisi = durumYazisi + "günü " + (-gun) + " gün geçti";
+      durum.classList.add("gecti");
+    }
+    durum.textContent = durumYazisi;
+    sol.append(durum);
+
+    if (kayit.not) {
+      const not = document.createElement("span");
+      not.className = "kucuk";
+      not.textContent = kayit.not;
+      sol.append(not);
+    }
+
+    // Sağ taraf: tutar ve "Ödendi" düğmesi
+    const sag = document.createElement("span");
+    sag.className = "sag";
+
+    const tutar = document.createElement("span");
+    tutar.className = "tutar";
+    tutar.textContent = paraYaz(kayit.tutar);
+
+    const odendiDugme = document.createElement("button");
+    odendiDugme.type = "button";
+    odendiDugme.className = "kucuk-dugme";
+    odendiDugme.textContent = "Ödendi";
+
+    // Yanlışlıkla basılmasın diye iki kere basmak gerekiyor.
+    // İlk basışta düğme "Emin misiniz?" olur, 4 saniye içinde tekrar basılırsa kaydedilir.
+    odendiDugme.addEventListener("click", function () {
+      if (!odendiDugme.classList.contains("emin-misin")) {
+        odendiDugme.classList.add("emin-misin");
+        odendiDugme.textContent = "Emin misiniz?";
+        setTimeout(function () {
+          odendiDugme.classList.remove("emin-misin");
+          odendiDugme.textContent = "Ödendi";
+        }, 4000);
+        return;
+      }
+      kayit.odendi = true;
+      kayit.odemeTarihi = bugununTarihi();
+      hafizayaYaz("vergiler", vergiKayitlari);
+      vergiListesiniGoster();
+    });
+
+    sag.append(tutar, odendiDugme);
+    satir.append(sol, sag);
+    vergiBekleyenler.append(satir);
+  }
+
+  // Ödenenler: en son ödenen en üstte, en fazla 10 tane
+  odenenler.sort(function (a, b) {
+    if (a.odemeTarihi === b.odemeTarihi) {
+      return b.id - a.id;
+    }
+    return a.odemeTarihi < b.odemeTarihi ? 1 : -1;
+  });
+
+  vergiOdenenler.innerHTML = "";
+  if (odenenler.length === 0) {
+    vergiOdenenler.innerHTML = "<li>Henüz ödenen yok</li>";
+  }
+
+  for (const kayit of odenenler.slice(0, 10)) {
+    const satir = document.createElement("li");
+
+    const sol = document.createElement("span");
+    sol.className = "sol";
+
+    const tur = document.createElement("span");
+    tur.textContent = kayit.tur;
+
+    const detay = document.createElement("span");
+    detay.className = "kucuk";
+    detay.textContent = "Ödendi: " + kisaTarih(kayit.odemeTarihi) + (kayit.not ? " · " + kayit.not : "");
+
+    sol.append(tur, detay);
+
+    const tutar = document.createElement("span");
+    tutar.className = "tutar sifir";
+    tutar.textContent = paraYaz(kayit.tutar);
+
+    satir.append(sol, tutar);
+    vergiOdenenler.append(satir);
+  }
+}
+
+// Formdaki "Ne ödemesi?" düğmeleri: basınca kutuya o yazı yazılır
+function vergiTurDugmeleriniGoster() {
+  vergiTurDugmeleri.innerHTML = "";
+  for (const tur of VERGI_TURLERI) {
+    const dugme = document.createElement("button");
+    dugme.type = "button";
+    dugme.className = "not-dugme";
+    dugme.textContent = tur;
+    dugme.addEventListener("click", function () {
+      vergiTurKutusu.value = tur;
+      for (const diger of vergiTurDugmeleri.children) {
+        diger.classList.remove("secili");
+      }
+      dugme.classList.add("secili");
+    });
+    vergiTurDugmeleri.append(dugme);
+  }
+}
+
+vergiTurKutusu.addEventListener("input", function () {
+  for (const dugme of vergiTurDugmeleri.children) {
+    dugme.classList.remove("secili");
+  }
+});
+
+vergiYeniDugme.addEventListener("click", function () {
+  vergiTurDugmeleriniGoster();
+  vergiForm.hidden = false;
+  vergiYeniDugme.hidden = true;
+});
+
+vergiIptalDugme.addEventListener("click", vergiFormunuKapat);
+
+vergiKaydetDugme.addEventListener("click", function () {
+  const tur = vergiTurKutusu.value.trim();
+  const tutar = parseFloat(vergiTutarKutusu.value.replace(",", "."));
+  const sonTarih = vergiTarihKutusu.value;
+
+  if (tur === "") {
+    uyar("vergiHata", "Lütfen ne ödemesi olduğunu seçin ya da yazın.");
+    return;
+  }
+  if (isNaN(tutar) || tutar <= 0) {
+    uyar("vergiHata", "Lütfen geçerli bir tutar yazın. Örnek: 4500 veya 4500,75");
+    return;
+  }
+  if (sonTarih === "") {
+    uyar("vergiHata", "Lütfen son ödeme gününü seçin.");
+    return;
+  }
+
+  vergiKayitlari.push({
+    id: Date.now(),
+    tur: tur,
+    tutar: tutar,
+    sonTarih: sonTarih,
+    not: vergiNotKutusu.value.trim(),
+    odendi: false,
+    odemeTarihi: null
+  });
+
+  hafizayaYaz("vergiler", vergiKayitlari);
+  vergiFormunuKapat();
+  vergiListesiniGoster();
+});
+
+function vergiFormunuKapat() {
+  vergiTurKutusu.value = "";
+  vergiTutarKutusu.value = "";
+  vergiTarihKutusu.value = "";
+  vergiNotKutusu.value = "";
+  uyar("vergiHata", "");
+  vergiForm.hidden = true;
+  vergiYeniDugme.hidden = false;
+}
+
+
+// ---------- 13. ANA SAYFA RAKAMLARI ----------
+// Veresiye ya da depo için: borcu olanların toplamı ve sayısı
+function defterOzeti(bolum) {
+  let toplam = 0;
+  let sayi = 0;
+  for (const kayit of veri[bolum]) {
+    const borc = toplamBorc(kayit);
+    if (borc > 0) {
+      toplam = toplam + borc;
+      sayi = sayi + 1;
+    }
+  }
+  return { toplam: Math.round(toplam * 100) / 100, sayi: sayi };
+}
+
+// Bir yazıya tutarı koyar; sıfırsa yeşil, değilse kırmızı yapar
+function menuTutariYaz(yer, tutar) {
+  yer.textContent = paraYaz(tutar);
+  yer.className = tutar > 0 ? "tutar" : "tutar sifir";
+}
+
+function menuyuGoster() {
+  yanMenudeIsaretle("anasayfa");
+  $("bugunYazisi").textContent = new Date().toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    weekday: "long"
+  });
+
+  anaEkran.hidden = true;
+  kayitEkrani.hidden = true;
+  menuEkrani.hidden = false;
+  window.scrollTo(0, 0);
+
+  // Veresiye
+  const veresiye = defterOzeti("veresiye");
+  menuTutariYaz($("menuVeresiye"), veresiye.toplam);
+  $("menuVeresiyeAlt").textContent = veresiye.sayi > 0 ? veresiye.sayi + " müşteride borç var" : "Borçlu müşteri yok";
+
+  // Depolar
+  const depo = defterOzeti("depo");
+  menuTutariYaz($("menuDepo"), depo.toplam);
+  $("menuDepoAlt").textContent = depo.sayi > 0 ? depo.sayi + " depoya borç var" : "Depolara borç yok";
+
+  // Vergi ve ödemeler
+  let vergiToplam = 0;
+  let bekleyen = 0;
+  let gecen = 0;
+  for (const kayit of vergiKayitlari) {
+    if (!kayit.odendi) {
+      vergiToplam = vergiToplam + kayit.tutar;
+      bekleyen = bekleyen + 1;
+      if (kalanGun(kayit.sonTarih) < 0) {
+        gecen = gecen + 1;
+      }
+    }
+  }
+  menuTutariYaz($("menuVergi"), Math.round(vergiToplam * 100) / 100);
+  const vergiAlt = $("menuVergiAlt");
+  vergiAlt.classList.toggle("gecti", gecen > 0);
+  if (bekleyen === 0) {
+    vergiAlt.textContent = "Bekleyen ödeme yok";
+  } else if (gecen > 0) {
+    vergiAlt.textContent = bekleyen + " ödeme bekliyor, " + gecen + " tanesinin günü geçti";
+  } else {
+    vergiAlt.textContent = bekleyen + " ödeme bekliyor";
+  }
+
+  // POS
+  $("menuPos").textContent = paraYaz(posAyToplami(0));
+  $("menuPosAlt").textContent = "Bu ay karttan gelen";
+}
+
+
+// ---------- 14. YEDEK ----------
+// Bütün bilgileri tek bir yazıya (JSON) çevirir.
+// JSON: bilgileri yazı olarak saklamanın standart yolu.
+function yedekYazisi() {
+  return JSON.stringify({
+    uygulama: "eczane-defteri",
+    surum: 1,
+    tarih: new Date().toLocaleString("tr-TR"),
+    musteriler: veri.veresiye,
+    depolar: veri.depo,
+    pos: posKayitlari,
+    vergiler: vergiKayitlari
+  });
+}
+
+const yedekDugmeleri = $("yedekDugmeleri");
+const yedekAlPanel = $("yedekAlPanel");
+const yedekYuklePanel = $("yedekYuklePanel");
+const yedekAlKutusu = $("yedekAlKutusu");
+const yedekYukleKutusu = $("yedekYukleKutusu");
+const yedekYukleOnayDugme = $("yedekYukleOnayDugme");
+
+function yedekPanelleriniKapat() {
+  yedekAlPanel.hidden = true;
+  yedekYuklePanel.hidden = true;
+  yedekDugmeleri.hidden = false;
+  yedekYukleKutusu.value = "";
+  uyar("yedekHata", "");
+  uyar("yedekAlMesaj", "");
+  yedekYukleOnayDugme.textContent = "Yükle";
+  yedekYukleOnayDugme.classList.remove("emin-misin");
+}
+
+$("yedekAlDugme").addEventListener("click", function () {
+  yedekAlKutusu.value = yedekYazisi();
+  yedekDugmeleri.hidden = true;
+  yedekAlPanel.hidden = false;
+});
+
+$("yedekKopyalaDugme").addEventListener("click", function () {
+  // Önce panoya kopyalamayı dene. Olmazsa yazıyı seçili hale getir,
+  // baban parmağıyla basılı tutup "Kopyala" diyebilsin.
+  navigator.clipboard.writeText(yedekAlKutusu.value).then(function () {
+    uyar("yedekAlMesaj", "Kopyalandı. Şimdi WhatsApp'ta kendinize yapıştırıp gönderin.");
+  }).catch(function () {
+    yedekAlKutusu.focus();
+    yedekAlKutusu.select();
+    uyar("yedekAlMesaj", "Yazı seçildi. Üzerine basılı tutup Kopyala deyin.");
+  });
+});
+
+$("yedekAlKapatDugme").addEventListener("click", yedekPanelleriniKapat);
+
+$("yedekYukleDugme").addEventListener("click", function () {
+  yedekDugmeleri.hidden = true;
+  yedekYuklePanel.hidden = false;
+  yedekYukleKutusu.focus();
+});
+
+$("yedekYukleKapatDugme").addEventListener("click", yedekPanelleriniKapat);
+
+yedekYukleKutusu.addEventListener("input", function () {
+  yedekYukleOnayDugme.textContent = "Yükle";
+  yedekYukleOnayDugme.classList.remove("emin-misin");
+  uyar("yedekHata", "");
+});
+
+yedekYukleOnayDugme.addEventListener("click", function () {
+  // Yapıştırılan yazıyı okumayı dene. Bozuksa JSON.parse hata verir.
+  let yedek;
+  try {
+    yedek = JSON.parse(yedekYukleKutusu.value);
+  } catch (hata) {
+    uyar("yedekHata", "Bu yazı bir yedek değil ya da eksik kopyalanmış. Yedeğin tamamını yapıştırın.");
+    return;
+  }
+
+  if (!yedek || yedek.uygulama !== "eczane-defteri") {
+    uyar("yedekHata", "Bu yazı Eczane Defteri yedeği değil.");
+    return;
+  }
+
+  // Şu anki bilgiler silineceği için iki kere basmak gerekiyor
+  if (!yedekYukleOnayDugme.classList.contains("emin-misin")) {
+    yedekYukleOnayDugme.classList.add("emin-misin");
+    yedekYukleOnayDugme.textContent = "Emin misiniz? Tekrar basın";
+    uyar("yedekHata", "Şu anki bilgilerin yerine " + yedek.tarih + " tarihli yedek gelecek.");
+    return;
+  }
+
+  // Yedekteki bilgileri yerine koy ve hafızaya yaz
+  veri.veresiye = yedek.musteriler || [];
+  veri.depo = yedek.depolar || [];
+  posKayitlari = yedek.pos || [];
+  vergiKayitlari = yedek.vergiler || [];
+
+  hafizayaYaz("musteriler", veri.veresiye);
+  hafizayaYaz("depolar", veri.depo);
+  hafizayaYaz("pos", posKayitlari);
+  hafizayaYaz("vergiler", vergiKayitlari);
+
+  yedekPanelleriniKapat();
+  menuyuGoster();
+  uyar("yedekAlMesaj", "");
+  kisaMesajGoster("Yedek yüklendi.");
+});
+
+// Ana sayfanın yedek bölümünde kısa bir yeşil mesaj gösterir
+function kisaMesajGoster(mesaj) {
+  const yer = document.createElement("p");
+  yer.className = "bilgi";
+  yer.textContent = mesaj;
+  yedekDugmeleri.prepend(yer);
+  setTimeout(function () {
+    yer.remove();
+  }, 5000);
+}
+
+
+// ---------- 15. SAYFA AÇILINCA ----------
+// Tarayıcıdan bu sitenin bilgilerini kalıcı tutmasını iste.
+// iPhone'da ana ekrana eklenmiş uygulamalarda bu istek genelde kabul edilir,
+// böylece telefonun yer açmak için bilgileri silme ihtimali azalır.
+try {
+  if (navigator.storage && navigator.storage.persist) {
+    navigator.storage.persist();
+  }
+} catch (hata) {}
+
+menuyuGoster();
+
+}
+</script>
+  <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
